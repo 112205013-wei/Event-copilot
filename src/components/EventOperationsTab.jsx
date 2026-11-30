@@ -85,6 +85,12 @@ export default function EventOperationsTab({
   const [statusBanner, setStatusBanner] = useState(null);
   const videoRef = useRef(null);
   const scanTimerRef = useRef(null);
+  const registrationsRef = useRef(registrations);
+  const lastScannedRef = useRef({ code: "", time: 0 });
+
+  useEffect(() => {
+    registrationsRef.current = registrations;
+  }, [registrations]);
 
   const [prizeName, setPrizeName] = useState("頭獎：精選好禮一份");
   const [onlyCheckedIn, setOnlyCheckedIn] = useState(true);
@@ -567,58 +573,62 @@ export default function EventOperationsTab({
     }
   };
 
-  const handleCheckInByCode = async (rawCode) => {
-    const code = (rawCode || ticketInput).trim();
-    if (!code) return;
+  const handleCheckInByCode = useCallback(
+    async (rawCode) => {
+      const code = (rawCode || ticketInput).trim();
+      if (!code) return;
 
-    const extractedId = code.includes("ticket=") ? code.split("ticket=")[1].split("&")[0] : code;
-    const matched = registrations.find(
-      (r) => r.id === extractedId || r.id.toLowerCase() === extractedId.toLowerCase() || r.name === extractedId
-    );
+      const extractedId = code.includes("ticket=") ? code.split("ticket=")[1].split("&")[0] : code;
+      const currentList = registrationsRef.current || [];
+      const matched = currentList.find(
+        (r) => r.id === extractedId || r.id.toLowerCase() === extractedId.toLowerCase() || r.name === extractedId
+      );
 
-    if (!matched) {
-      showToast("error", `查無此票券編號或姓名：「${extractedId}」`);
-      return;
-    }
+      if (!matched) {
+        showToast("error", `查無此票券編號或姓名：「${extractedId}」`);
+        return;
+      }
 
-    if (matched.checkedIn) {
-      showToast("warn", `「${matched.name}」稍早已完成報到，請勿重複入場！`);
-      setTicketInput("");
-      return;
-    }
+      if (matched.checkedIn) {
+        showToast("warn", `「${matched.name}」稍早已完成報到，請勿重複入場！`);
+        setTicketInput("");
+        return;
+      }
 
-    const nowObj = new Date();
-    if (isDemo) {
-      if (setRegistrations) {
-        setRegistrations((prev) => {
-          const updated = prev.map((item) =>
-            item.id === matched.id ? { ...item, checkedIn: true, checkedInAt: nowObj } : item
-          );
-          persistDemoRegs(updated);
-          return updated;
+      const nowObj = new Date();
+      if (isDemo) {
+        if (setRegistrations) {
+          setRegistrations((prev) => {
+            const updated = prev.map((item) =>
+              item.id === matched.id ? { ...item, checkedIn: true, checkedInAt: nowObj } : item
+            );
+            persistDemoRegs(updated);
+            return updated;
+          });
+        }
+        setTicketInput("");
+        showToast("success", `✅ 報到成功！歡迎「${matched.name}」入場`);
+        return;
+      }
+
+      try {
+        await updateDoc(doc(db, "registrations", matched.id), {
+          checkedIn: true,
+          checkedInAt: nowObj
         });
+        if (setRegistrations) {
+          setRegistrations((prev) =>
+            prev.map((item) => (item.id === matched.id ? { ...item, checkedIn: true, checkedInAt: nowObj } : item))
+          );
+        }
+        setTicketInput("");
+        showToast("success", `✅ 報到成功！歡迎「${matched.name}」入場`);
+      } catch (err) {
+        showToast("error", "更新報到狀態失敗：" + err.message);
       }
-      setTicketInput("");
-      showToast("success", `✅ 報到成功！歡迎「${matched.name}」入場`);
-      return;
-    }
-
-    try {
-      await updateDoc(doc(db, "registrations", matched.id), {
-        checkedIn: true,
-        checkedInAt: nowObj
-      });
-      if (setRegistrations) {
-        setRegistrations((prev) =>
-          prev.map((item) => (item.id === matched.id ? { ...item, checkedIn: true, checkedInAt: nowObj } : item))
-        );
-      }
-      setTicketInput("");
-      showToast("success", `✅ 報到成功！歡迎「${matched.name}」入場`);
-    } catch (err) {
-      showToast("error", "更新報到狀態失敗：" + err.message);
-    }
-  };
+    },
+    [ticketInput, isDemo, setRegistrations, persistDemoRegs, showToast]
+  );
 
   const handleToggleCheckIn = async (reg) => {
     const nextVal = !reg.checkedIn;
@@ -665,28 +675,45 @@ export default function EventOperationsTab({
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        }
+      });
       setScannerActive(true);
       setTimeout(() => {
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
-          videoRef.current.play();
+          videoRef.current.play().catch(() => {});
         }
       }, 100);
 
       if ("BarcodeDetector" in window) {
         const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+        showToast("success", "鏡頭與條碼辨識已啟動，請對準 QR Code");
         scanTimerRef.current = setInterval(async () => {
-          if (!videoRef.current || videoRef.current.readyState !== 4) return;
+          const video = videoRef.current;
+          if (!video || video.readyState < 2 || video.videoWidth === 0) return;
           try {
-            const barcodes = await detector.detect(videoRef.current);
+            const barcodes = await detector.detect(video);
             if (barcodes.length > 0 && barcodes[0].rawValue) {
-              handleCheckInByCode(barcodes[0].rawValue);
+              const scannedVal = barcodes[0].rawValue.trim();
+              const now = Date.now();
+              if (
+                lastScannedRef.current.code === scannedVal &&
+                now - lastScannedRef.current.time < 2500
+              ) {
+                return;
+              }
+              lastScannedRef.current = { code: scannedVal, time: now };
+              handleCheckInByCode(scannedVal);
             }
           } catch {
             // 忽略單幀辨識錯誤
           }
-        }, 700);
+        }, 450);
       } else {
         showToast("warn", "目前瀏覽器不支援原生鏡頭條碼解析，請改用下方票券編號欄核銷。");
       }
@@ -698,8 +725,9 @@ export default function EventOperationsTab({
   useEffect(() => {
     return () => {
       if (scanTimerRef.current) clearInterval(scanTimerRef.current);
-      if (videoRef.current?.srcObject) {
-        videoRef.current.srcObject.getTracks().forEach((t) => t.stop());
+      const currentVideo = videoRef.current;
+      if (currentVideo?.srcObject) {
+        currentVideo.srcObject.getTracks().forEach((t) => t.stop());
       }
     };
   }, []);
@@ -1036,7 +1064,7 @@ export default function EventOperationsTab({
 
         {scannerActive && (
           <div className="relative max-w-sm mx-auto rounded-xl overflow-hidden border-2 border-stone-800 bg-black">
-            <video ref={videoRef} className="w-full h-56 object-cover" playsInline muted />
+            <video ref={videoRef} className="w-full h-56 object-cover" autoPlay playsInline muted />
             <div className="absolute inset-x-0 bottom-0 bg-black/65 text-white text-[11px] text-center py-1.5">
               請將參加者手機上的 QR Code 對準鏡頭中央
             </div>
