@@ -3,10 +3,91 @@ import { doc, updateDoc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import { maskEmail, maskPhone } from "../utils/securityService";
 import {
-  QrCode, Gift, ExternalLink, Play, CheckCircle2, XCircle,
+  QrCode, Gift, ExternalLink, Play, CheckCircle2, XCircle, AlertTriangle,
   Search, Camera, CameraOff, Trash2, Users, Sparkles,
   Volume2, VolumeX, Lock, Copy, Check, Trophy, RotateCcw, Keyboard, UserX
 } from "lucide-react";
+
+function unlockAudioContext() {
+  if (typeof window === "undefined") return null;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!window.__eventCopilotAudioCtx) {
+      window.__eventCopilotAudioCtx = new AudioCtx();
+    }
+    const ctx = window.__eventCopilotAudioCtx;
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
+    const buffer = ctx.createBuffer(1, 1, 22050);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start(0);
+    return ctx;
+  } catch {
+    return null;
+  }
+}
+
+function playCheckInSound(type = "success", enabled = true) {
+  if (!enabled || typeof window === "undefined") return;
+  try {
+    const ctx = unlockAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    if (type === "success") {
+      // 清脆「叮咚」兩音階核銷成功音效 (C6 -> E6)
+      [1046.5, 1318.51].forEach((freq, idx) => {
+        const t = now + idx * 0.09;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.2, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.36);
+      });
+    } else if (type === "warn") {
+      // 重複報到雙短音提醒
+      [587.33, 587.33].forEach((freq, idx) => {
+        const t = now + idx * 0.14;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.16, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.12);
+      });
+    } else {
+      // 查無此票券低音提示
+      [320, 240].forEach((freq, idx) => {
+        const t = now + idx * 0.13;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.11, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.15);
+      });
+    }
+  } catch {
+    // 忽略瀏覽器音訊限制錯誤
+  }
+}
 
 function playSlotSound(type = "tick", enabled = true, step = 0, totalSteps = 34) {
   if (!enabled || typeof window === "undefined") return;
@@ -83,8 +164,10 @@ export default function EventOperationsTab({
   const [filterStatus, setFilterStatus] = useState("all");
   const [scannerActive, setScannerActive] = useState(false);
   const [statusBanner, setStatusBanner] = useState(null);
+  const [scanPopup, setScanPopup] = useState(null);
   const videoRef = useRef(null);
   const scanTimerRef = useRef(null);
+  const popupTimerRef = useRef(null);
   const registrationsRef = useRef(registrations);
   const lastScannedRef = useRef({ code: "", time: 0 });
 
@@ -114,6 +197,25 @@ export default function EventOperationsTab({
       setStatusBanner((prev) => (prev?.text === text ? null : prev));
     }, 3500);
   }, []);
+
+  const triggerCheckInFeedback = useCallback(
+    ({ type, title, name, subtitle }) => {
+      playCheckInSound(type, soundEnabled);
+
+      if (typeof navigator !== "undefined" && navigator.vibrate) {
+        if (type === "success") navigator.vibrate(90);
+        else if (type === "warn") navigator.vibrate([70, 50, 70]);
+        else navigator.vibrate([120, 60, 120]);
+      }
+
+      if (popupTimerRef.current) clearTimeout(popupTimerRef.current);
+      setScanPopup({ type, title, name, subtitle, key: Date.now() });
+      popupTimerRef.current = setTimeout(() => {
+        setScanPopup(null);
+      }, 2200);
+    },
+    [soundEnabled]
+  );
 
   const persistDemoEventPatch = useCallback(
     (patch) => {
@@ -617,11 +719,23 @@ export default function EventOperationsTab({
 
       if (!matched) {
         showToast("error", `查無此票券編號或姓名：「${extractedId}」`);
+        triggerCheckInFeedback({
+          type: "error",
+          title: "查無此票券編號",
+          name: extractedId,
+          subtitle: "請確認 QR Code 是否為本場活動票券"
+        });
         return;
       }
 
       if (matched.checkedIn) {
         showToast("warn", `「${matched.name}」稍早已完成報到，請勿重複入場！`);
+        triggerCheckInFeedback({
+          type: "warn",
+          title: "重複報到提醒",
+          name: matched.name,
+          subtitle: `票券編號：${matched.id}（稍早已完成報到）`
+        });
         setTicketInput("");
         return;
       }
@@ -639,6 +753,12 @@ export default function EventOperationsTab({
         }
         setTicketInput("");
         showToast("success", `✅ 報到成功！歡迎「${matched.name}」入場`);
+        triggerCheckInFeedback({
+          type: "success",
+          title: "報到成功！歡迎入場",
+          name: matched.name,
+          subtitle: `票券編號：${matched.id}`
+        });
         return;
       }
 
@@ -654,11 +774,17 @@ export default function EventOperationsTab({
         }
         setTicketInput("");
         showToast("success", `✅ 報到成功！歡迎「${matched.name}」入場`);
+        triggerCheckInFeedback({
+          type: "success",
+          title: "報到成功！歡迎入場",
+          name: matched.name,
+          subtitle: `票券編號：${matched.id}`
+        });
       } catch (err) {
         showToast("error", "更新報到狀態失敗：" + err.message);
       }
     },
-    [ticketInput, isDemo, setRegistrations, persistDemoRegs, showToast]
+    [ticketInput, isDemo, setRegistrations, persistDemoRegs, showToast, triggerCheckInFeedback]
   );
 
   const handleToggleCheckIn = async (reg) => {
@@ -704,6 +830,9 @@ export default function EventOperationsTab({
       setScannerActive(false);
       return;
     }
+
+    // 點擊開啟鏡頭當下即解鎖手機瀏覽器音訊權限，確保後續掃碼自動觸發音效
+    unlockAudioContext();
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -756,6 +885,7 @@ export default function EventOperationsTab({
   useEffect(() => {
     return () => {
       if (scanTimerRef.current) clearInterval(scanTimerRef.current);
+      if (popupTimerRef.current) clearTimeout(popupTimerRef.current);
       const currentVideo = videoRef.current;
       if (currentVideo?.srcObject) {
         currentVideo.srcObject.getTracks().forEach((t) => t.stop());
@@ -784,6 +914,70 @@ export default function EventOperationsTab({
 
   return (
     <div className="space-y-6">
+      {/* 手機／桌機掃碼即時視覺彈窗回饋（置中懸浮，無須捲動頁面即可清楚看見） */}
+      {scanPopup && (
+        <div
+          onClick={() => setScanPopup(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-sm rounded-3xl p-6 text-center shadow-2xl border-2 transition-transform scale-100 ${
+              scanPopup.type === "success"
+                ? "bg-white border-emerald-500 text-stone-900"
+                : scanPopup.type === "warn"
+                ? "bg-white border-amber-500 text-stone-900"
+                : "bg-white border-rose-500 text-stone-900"
+            }`}
+          >
+            <div
+              className={`w-16 h-16 mx-auto mb-3 rounded-full flex items-center justify-center ${
+                scanPopup.type === "success"
+                  ? "bg-emerald-100 text-emerald-600"
+                  : scanPopup.type === "warn"
+                  ? "bg-amber-100 text-amber-600"
+                  : "bg-rose-100 text-rose-600"
+              }`}
+            >
+              {scanPopup.type === "success" ? (
+                <CheckCircle2 className="w-10 h-10" />
+              ) : scanPopup.type === "warn" ? (
+                <AlertTriangle className="w-10 h-10" />
+              ) : (
+                <XCircle className="w-10 h-10" />
+              )}
+            </div>
+
+            <span
+              className={`inline-block px-3 py-1 rounded-full text-xs font-extrabold tracking-wide mb-2 ${
+                scanPopup.type === "success"
+                  ? "bg-emerald-50 text-emerald-700"
+                  : scanPopup.type === "warn"
+                  ? "bg-amber-50 text-amber-700"
+                  : "bg-rose-50 text-rose-700"
+              }`}
+            >
+              {scanPopup.title}
+            </span>
+
+            <p className="text-2xl font-black text-stone-900 break-all my-1">
+              {scanPopup.name}
+            </p>
+            <p className="text-xs font-mono text-stone-500 mt-1">
+              {scanPopup.subtitle}
+            </p>
+
+            <button
+              type="button"
+              onClick={() => setScanPopup(null)}
+              className="mt-5 w-full py-2.5 rounded-xl bg-stone-900 text-white text-xs font-bold hover:opacity-90 transition"
+            >
+              繼續掃描下一位（2 秒後自動關閉）
+            </button>
+          </div>
+        </div>
+      )}
+
       {statusBanner && (
         <div
           className={`px-4 py-3 rounded-xl text-xs font-bold flex items-center justify-between border shadow-xs ${
@@ -814,12 +1008,16 @@ export default function EventOperationsTab({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setSoundEnabled(!soundEnabled)}
+              onClick={() => {
+                const next = !soundEnabled;
+                if (next) unlockAudioContext();
+                setSoundEnabled(next);
+              }}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition ${
                 soundEnabled ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-stone-50 text-stone-400 border-stone-200"
               }`}
             >
-              {soundEnabled ? <><Volume2 className="w-3.5 h-3.5 text-emerald-600" /> 拉霸音效開</> : <><VolumeX className="w-3.5 h-3.5" /> 靜音</>}
+              {soundEnabled ? <><Volume2 className="w-3.5 h-3.5 text-emerald-600" /> 系統音效開</> : <><VolumeX className="w-3.5 h-3.5" /> 靜音</>}
             </button>
 
             <button
