@@ -1,0 +1,64 @@
+@import "tailwindcss";
+/* === Event Copilot LINEN / TWINE / FAWN / HICKORY 策展質感樣式 === */
+
+.bg-linen-dots {
+  background-color: #d5d2c1;
+  background-image: radial-gradient(rgba(55, 13, 0, 0.14) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+@keyframes aurora-float {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(20px, -14px) scale(1.04);
+  }
+  66% {
+    transform: translate(-16px, 10px) scale(0.97);
+  }
+}
+
+.animate-aurora {
+  animation: aurora-float 14s ease-in-out infinite;
+}
+
+.animate-aurora-delayed {
+  animation: aurora-float 17s ease-in-out infinite reverse;
+}
+
+@keyframes cursor-blink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+.animate-cursor {
+  animation: cursor-blink 0.95s infinite;
+}
+
+@keyframes marquee-scroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 30s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+.shadow-hickory-soft {
+  box-shadow: 0 10px 26px -8px rgba(55, 13, 0, 0.22);
+}
