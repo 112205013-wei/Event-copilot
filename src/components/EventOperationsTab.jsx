@@ -578,11 +578,42 @@ export default function EventOperationsTab({
       const code = (rawCode || ticketInput).trim();
       if (!code) return;
 
-      const extractedId = code.includes("ticket=") ? code.split("ticket=")[1].split("&")[0] : code;
+      let extractedId = code;
+      if (code.startsWith("{") && code.endsWith("}")) {
+        try {
+          const parsed = JSON.parse(code);
+          extractedId = String(parsed.ticketId || parsed.regId || parsed.id || code).trim();
+        } catch {
+          // 非標準 JSON 則維持原字串
+        }
+      } else if (code.includes("ticket=")) {
+        extractedId = code.split("ticket=")[1].split("&")[0].trim();
+      } else if (code.includes("regId=")) {
+        extractedId = code.split("regId=")[1].split("&")[0].trim();
+      } else if (code.includes("id=")) {
+        extractedId = code.split("id=")[1].split("&")[0].trim();
+      }
+
+      // 拆解可能帶有活動 ID 或前綴（如 TICKET:eventId:regId 或 eventId_regId）的片段
+      const tokens = extractedId
+        .split(/[:_|/\\?#&=]+/)
+        .map((t) => t.trim())
+        .filter(Boolean);
+
       const currentList = registrationsRef.current || [];
-      const matched = currentList.find(
-        (r) => r.id === extractedId || r.id.toLowerCase() === extractedId.toLowerCase() || r.name === extractedId
-      );
+      const lowerExtracted = extractedId.toLowerCase();
+      const matched = currentList.find((r) => {
+        if (!r.id) return r.name === extractedId;
+        const lowerId = r.id.toLowerCase();
+        return (
+          r.id === extractedId ||
+          lowerId === lowerExtracted ||
+          r.name === extractedId ||
+          tokens.some((tok) => tok.toLowerCase() === lowerId) ||
+          (r.id.length >= 4 && lowerExtracted.endsWith(lowerId)) ||
+          (r.id.length >= 6 && lowerExtracted.includes(lowerId))
+        );
+      });
 
       if (!matched) {
         showToast("error", `查無此票券編號或姓名：「${extractedId}」`);
