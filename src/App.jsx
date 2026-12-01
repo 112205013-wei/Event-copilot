@@ -1,6 +1,6 @@
 // src/App.jsx
 import { useState, useEffect, useRef } from "react";
-import { signInWithPopup, signOut, onAuthStateChanged } from "firebase/auth";
+import { signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "firebase/auth";
 import { collection, addDoc, updateDoc, doc, getDoc, query, where, getDocs, serverTimestamp } from "firebase/firestore";
 import { auth, googleProvider, db } from "./firebase";
 import { compressImageToBase64 } from "./utils/imageCompressor";
@@ -385,6 +385,18 @@ export default function App() {
   const [aiResult, setAiResult] = useState(null);
 
   useEffect(() => {
+    // 接收原分頁跳轉登入（signInWithRedirect）返回後的結果
+    getRedirectResult(auth)
+      .then((result) => {
+        if (result?.user) {
+          showToast(`歡迎回來，${result.user.displayName || "主辦人"}！`);
+        }
+      })
+      .catch((err) => {
+        console.error("Google 跳轉登入失敗:", err);
+        alert("Google 登入失敗：" + err.message);
+      });
+
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
       if (currentUser) {
@@ -425,7 +437,26 @@ export default function App() {
     setRegistrations(list);
   };
 
-  const handleLogin = () => signInWithPopup(auth, googleProvider);
+  // 同步觸發彈窗登入；若筆電瀏覽器攔截彈窗（auth/popup-blocked），自動改為原分頁跳轉登入
+  const handleLogin = () => {
+    signInWithPopup(auth, googleProvider).catch((err) => {
+      if (
+        err.code === "auth/popup-blocked" ||
+        err.code === "auth/cancelled-popup-request" ||
+        err.code === "auth/operation-not-supported-in-this-environment"
+      ) {
+        showToast("偵測到瀏覽器攔截彈窗，正在切換至原分頁登入...", "info");
+        signInWithRedirect(auth, googleProvider).catch((redirectErr) => {
+          console.error("Google 跳轉登入失敗:", redirectErr);
+          alert("Google 登入失敗：" + redirectErr.message);
+        });
+      } else if (err.code !== "auth/popup-closed-by-user") {
+        console.error("Google 登入失敗:", err);
+        alert("Google 登入失敗：" + err.message);
+      }
+    });
+  };
+
   const handleLogout = () => signOut(auth);
 
   const handleImageUpload = async (e) => {
