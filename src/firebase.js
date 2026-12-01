@@ -4,7 +4,7 @@ import { initializeFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAjh7rmsl-AGNz15aWASkheyjLzl4eGd-s",
-  authDomain: "event-copilot-c6765.firebaseapp.com",
+  authDomain: "eventcopilot.vercel.app",
   projectId: "event-copilot-c6765",
   storageBucket: "event-copilot-c6765.firebasestorage.app",
   messagingSenderId: "683668815245",
