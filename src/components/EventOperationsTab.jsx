@@ -5,7 +5,7 @@ import { maskEmail, maskPhone } from "../utils/securityService";
 import {
   QrCode, Gift, ExternalLink, Play, CheckCircle2, XCircle, AlertTriangle,
   Search, Camera, CameraOff, Trash2, Users, Sparkles,
-  Volume2, VolumeX, Lock, Copy, Check, Trophy, RotateCcw, Keyboard, UserX
+  Volume2, VolumeX, Lock, Copy, Check, Trophy, RotateCcw, Keyboard, UserX, ScanLine
 } from "lucide-react";
 
 function unlockAudioContext() {
@@ -787,6 +787,21 @@ export default function EventOperationsTab({
     [ticketInput, isDemo, setRegistrations, persistDemoRegs, showToast, triggerCheckInFeedback]
   );
 
+  // 單機評審快速測試：無須實體鏡頭掃碼，直接模擬一位參加者掃描 QR Code 入場
+  const handleSimulateScanTest = () => {
+    unlockAudioContext();
+    const unchecked = registrations.filter((r) => !r.checkedIn);
+    if (unchecked.length > 0) {
+      const target = unchecked[Math.floor(Math.random() * unchecked.length)];
+      handleCheckInByCode(target.id);
+    } else if (registrations.length > 0) {
+      const target = registrations[Math.floor(Math.random() * registrations.length)];
+      handleCheckInByCode(target.id);
+    } else {
+      handleCheckInByCode("DEMO-TICKET-404");
+    }
+  };
+
   const handleToggleCheckIn = async (reg) => {
     const nextVal = !reg.checkedIn;
     const nowObj = nextVal ? new Date() : null;
@@ -1235,7 +1250,7 @@ export default function EventOperationsTab({
               <QrCode className="w-5 h-5" style={{ color: secondaryColor }} /> 現場 QR Code 報到核銷
             </h3>
             <p className="text-xs text-stone-500 mt-0.5">
-              掃描參加者入場憑證，或輸入票券編號／姓名按 Enter 立即完成核銷
+              掃描參加者入場憑證，或輸入票券編號／姓名按 Enter 立即完成核銷（單機可點「模擬掃碼測試」體驗音效與彈窗）
             </p>
           </div>
 
@@ -1277,6 +1292,15 @@ export default function EventOperationsTab({
             className="px-4 py-2 text-white rounded-xl text-xs font-bold hover:opacity-90 transition"
           >
             確認報到
+          </button>
+          <button
+            type="button"
+            onClick={handleSimulateScanTest}
+            style={{ backgroundColor: secondaryColor }}
+            title="無須開啟攝影機，直接模擬掃描一位未報到者 QR Code 並觸發中央核銷彈窗與叮咚音效"
+            className="px-3.5 py-2 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 hover:opacity-90 transition shadow-2xs"
+          >
+            <ScanLine className="w-4 h-4" /> 模擬掃碼測試
           </button>
           <button
             type="button"
@@ -1386,17 +1410,30 @@ export default function EventOperationsTab({
                     </td>
                     <td className="py-2 px-2 font-mono text-stone-400">{reg.id}</td>
                     <td className="py-2 px-2 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleCheckIn(reg)}
-                        className={`px-2.5 py-1 rounded-lg font-bold transition ${
-                          reg.checkedIn
-                            ? "bg-stone-100 text-stone-600 hover:bg-stone-200"
-                            : "bg-emerald-600 text-white hover:bg-emerald-700"
-                        }`}
-                      >
-                        {reg.checkedIn ? "取消報到" : "手動報到"}
-                      </button>
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            unlockAudioContext();
+                            handleCheckInByCode(reg.id);
+                          }}
+                          title="模擬掃描此票券 QR Code（觸發中央核銷彈窗與音效）"
+                          className="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 font-bold inline-flex items-center gap-1 transition"
+                        >
+                          <ScanLine className="w-3 h-3" /> 模擬掃碼
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleCheckIn(reg)}
+                          className={`px-2.5 py-1 rounded-lg font-bold transition ${
+                            reg.checkedIn
+                              ? "bg-stone-100 text-stone-600 hover:bg-stone-200"
+                              : "bg-emerald-600 text-white hover:bg-emerald-700"
+                          }`}
+                        >
+                          {reg.checkedIn ? "取消報到" : "手動報到"}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
