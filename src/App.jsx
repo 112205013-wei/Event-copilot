@@ -1,7 +1,7 @@
 // src/App.jsx
 import { useState, useEffect, useRef } from "react";
 import { signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "firebase/auth";
-import { collection, addDoc, updateDoc, doc, getDoc, query, where, getDocs, serverTimestamp } from "firebase/firestore";
+import { collection, addDoc, updateDoc, deleteDoc, doc, getDoc, query, where, getDocs, serverTimestamp } from "firebase/firestore";
 import { auth, googleProvider, db } from "./firebase";
 import { compressImageToBase64 } from "./utils/imageCompressor";
 import { generateEventPlan } from "./services/geminiService";
@@ -322,6 +322,7 @@ export default function App() {
     () => localStorage.getItem("gemini_api_key") || localStorage.getItem("api_key_gemini") || ""
   );
   const [history, setHistory] = useState([]);
+  const [deletingEventId, setDeletingEventId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [loadingStepIdx, setLoadingStepIdx] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -358,6 +359,7 @@ export default function App() {
   const [isPrivateEvent, setIsPrivateEvent] = useState(false);
   const [registrations, setRegistrations] = useState([]);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedQuickKey, setCopiedQuickKey] = useState("");
 
   const [emailjsConfig, setEmailjsConfig] = useState({
     serviceId: "",
@@ -385,7 +387,6 @@ export default function App() {
   const [aiResult, setAiResult] = useState(null);
 
   useEffect(() => {
-    // 接收原分頁跳轉登入（signInWithRedirect）返回後的結果
     getRedirectResult(auth)
       .then((result) => {
         if (result?.user) {
@@ -394,7 +395,6 @@ export default function App() {
       })
       .catch((err) => {
         console.error("Google 跳轉登入失敗:", err);
-        alert("Google 登入失敗：" + err.message);
       });
 
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -437,7 +437,6 @@ export default function App() {
     setRegistrations(list);
   };
 
-  // 同步觸發彈窗登入；若筆電瀏覽器攔截彈窗（auth/popup-blocked），自動改為原分頁跳轉登入
   const handleLogin = () => {
     signInWithPopup(auth, googleProvider).catch((err) => {
       if (
@@ -445,7 +444,6 @@ export default function App() {
         err.code === "auth/cancelled-popup-request" ||
         err.code === "auth/operation-not-supported-in-this-environment"
       ) {
-        showToast("偵測到瀏覽器攔截彈窗，正在切換至原分頁登入...", "info");
         signInWithRedirect(auth, googleProvider).catch((redirectErr) => {
           console.error("Google 跳轉登入失敗:", redirectErr);
           alert("Google 登入失敗：" + redirectErr.message);
@@ -458,6 +456,42 @@ export default function App() {
   };
 
   const handleLogout = () => signOut(auth);
+
+  const handleDeleteHistoryItem = async (e, item) => {
+    e.stopPropagation();
+    if (!user) return;
+    const confirmed = window.confirm(
+      `確定要刪除「${item.formData?.title || "未命名活動"}」嗎？\n此動作將一併清除雲端活動資料與報名紀錄，且無法復原。`
+    );
+    if (!confirmed) return;
+
+    setDeletingEventId(item.id);
+    try {
+      try {
+        const regQ = query(collection(db, "registrations"), where("eventId", "==", item.id));
+        const regSnap = await getDocs(regQ);
+        await Promise.all(regSnap.docs.map((d) => deleteDoc(doc(db, "registrations", d.id))));
+      } catch (regErr) {
+        console.warn("清理關聯報名資料略過:", regErr);
+      }
+
+      await deleteDoc(doc(db, "events", item.id));
+      setHistory((prev) => prev.filter((ev) => ev.id !== item.id));
+
+      if (currentEventId === item.id) {
+        setAiResult(null);
+        setCurrentEventId(null);
+        setRegistrations([]);
+        setIsPrivateEvent(false);
+        setActiveTab("proposal");
+      }
+      showToast(`已刪除「${item.formData?.title || "活動專案"}」`, "info");
+    } catch (err) {
+      alert("刪除活動失敗：" + err.message);
+    } finally {
+      setDeletingEventId(null);
+    }
+  };
 
   const handleImageUpload = async (e) => {
     const file = e.target.files[0];
@@ -691,6 +725,9 @@ export default function App() {
 
   const resolvedId = currentEventId;
   const publicUrl = resolvedId ? `${window.location.origin}/?event=${resolvedId}` : "";
+  const raffleStageUrl = resolvedId ? `${window.location.origin}/?raffle=${resolvedId}` : "";
+  const interactStageUrl = resolvedId ? `${window.location.origin}/?interact=${resolvedId}` : "";
+  const interactJoinUrl = resolvedId ? `${window.location.origin}/?join=${resolvedId}` : "";
 
   const handleCopyUrl = () => {
     if (!publicUrl) return;
@@ -698,6 +735,14 @@ export default function App() {
     setCopiedLink(true);
     showToast("公開活動官網連結已複製！");
     setTimeout(() => setCopiedLink(false), 2000);
+  };
+
+  const handleCopyQuickChannel = (key, url, label) => {
+    if (!url) return;
+    navigator.clipboard.writeText(url);
+    setCopiedQuickKey(key);
+    showToast(`已複製「${label}」測試連結！`);
+    setTimeout(() => setCopiedQuickKey(""), 2000);
   };
 
   const hasCompleteEmailjs = Boolean(
@@ -902,8 +947,13 @@ export default function App() {
             </button>
           </div>
 
-          <div className="text-[11px] font-bold text-[#370D00]/60 tracking-wider mb-2.5 flex items-center gap-1.5">
-            <FolderClock className="w-3.5 h-3.5 text-[#A46843]" /> 歷史活動專案
+          <div className="text-[11px] font-bold text-[#370D00]/60 tracking-wider mb-2.5 flex items-center justify-between">
+            <span className="flex items-center gap-1.5">
+              <FolderClock className="w-3.5 h-3.5 text-[#A46843]" /> 歷史活動專案
+            </span>
+            {history.length > 0 && (
+              <span className="text-[10px] font-mono text-[#370D00]/50">{history.length} 筆</span>
+            )}
           </div>
           <div className="space-y-2 max-h-56 overflow-y-auto pr-0.5">
             {history.length === 0 ? (
@@ -912,25 +962,41 @@ export default function App() {
               </p>
             ) : (
               history.map((item) => (
-                <button
+                <div
                   key={item.id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => loadHistoryItem(item)}
-                  className={`w-full text-left p-2.5 rounded-xl border transition ${
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") loadHistoryItem(item);
+                  }}
+                  className={`group w-full text-left p-2.5 rounded-xl border transition cursor-pointer flex items-center justify-between gap-2 ${
                     currentEventId === item.id
                       ? "border-[#370D00] bg-[#BD8E62]/30"
                       : "border-[#370D00]/12 hover:border-[#A46843] bg-[#F7F5EE]"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <p className="text-xs font-bold text-[#370D00] truncate">
-                      {item.formData.title}
-                    </p>
-                    {item.isPrivate && (
-                      <Lock className="w-3 h-3 text-[#A46843] shrink-0" title="未公開加密活動" />
-                    )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1">
+                      <p className="text-xs font-bold text-[#370D00] truncate">
+                        {item.formData.title}
+                      </p>
+                      {item.isPrivate && (
+                        <Lock className="w-3 h-3 text-[#A46843] shrink-0" title="未公開加密活動" />
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[#370D00]/65 mt-0.5 truncate">{formatEventTimeRange(item.formData)}</p>
                   </div>
-                  <p className="text-[11px] text-[#370D00]/65 mt-0.5 truncate">{formatEventTimeRange(item.formData)}</p>
-                </button>
+                  <button
+                    type="button"
+                    onClick={(e) => handleDeleteHistoryItem(e, item)}
+                    disabled={deletingEventId === item.id}
+                    title="刪除此活動專案"
+                    className="p-1.5 rounded-lg text-[#370D00]/45 hover:text-red-700 hover:bg-red-500/10 transition shrink-0 disabled:opacity-40"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               ))
             )}
           </div>
@@ -2168,6 +2234,41 @@ export default function App() {
                   </button>
                 </div>
 
+                {resolvedId && (
+                  <div className="bg-[#F7F5EE] border border-[#370D00]/15 px-4 py-3 rounded-2xl flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="text-xs text-[#370D00]">
+                      <span className="font-bold text-[#A46843]">單機評審快速測試通道：</span>
+                      <span className="text-[#370D00]/75">無須第二支手機掃碼，可直接開啟分頁測試報名領票與大螢幕抽獎連動</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={publicUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#D5D2C1]/65 text-[#370D00] hover:bg-[#BD8E62]/40 flex items-center gap-1 transition"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 text-[#A46843]" /> 開啟報名領票頁
+                      </a>
+                      <a
+                        href={raffleStageUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ backgroundColor: secondaryColor }}
+                        className="px-3 py-1.5 rounded-xl text-xs font-semibold text-[#F7F5EE] hover:opacity-90 flex items-center gap-1 transition"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" /> 開啟大螢幕抽獎舞台
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyQuickChannel("raffle", raffleStageUrl, "大螢幕抽獎舞台")}
+                        className="px-2.5 py-1.5 rounded-xl text-xs font-medium border border-[#370D00]/20 bg-[#F7F5EE] text-[#370D00] hover:border-[#A46843] flex items-center gap-1 transition"
+                      >
+                        {copiedQuickKey === "raffle" ? <><Check className="w-3.5 h-3.5 text-[#A46843]" /> 已複製</> : <><Copy className="w-3.5 h-3.5 text-[#A46843]" /> 複製抽獎連結</>}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <EventOperationsTab
                   eventId={currentEventId}
                   registrations={registrations}
@@ -2182,12 +2283,49 @@ export default function App() {
             )}
 
             {activeTab === "interaction" && (
-              <EventInteractionTab
-                eventId={currentEventId}
-                eventTitle={formData.title}
-                primaryColor={primaryColor}
-                secondaryColor={secondaryColor}
-              />
+              <div className="space-y-4">
+                {resolvedId && (
+                  <div className="bg-[#F7F5EE] border border-[#370D00]/15 px-4 py-3 rounded-2xl flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="text-xs text-[#370D00]">
+                      <span className="font-bold text-[#A46843]">單機評審跨裝置測試通道：</span>
+                      <span className="text-[#370D00]/75">在同台電腦並排開啟「大螢幕投影」與「觀眾手機端」，免掃碼即可實測即時投票與留言上牆</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={interactStageUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#D5D2C1]/65 text-[#370D00] hover:bg-[#BD8E62]/40 flex items-center gap-1 transition"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 text-[#A46843]" /> 開啟互動投影大螢幕
+                      </a>
+                      <a
+                        href={interactJoinUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ backgroundColor: secondaryColor }}
+                        className="px-3 py-1.5 rounded-xl text-xs font-semibold text-[#F7F5EE] hover:opacity-90 flex items-center gap-1 transition"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" /> 開啟觀眾手機投票端
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyQuickChannel("join", interactJoinUrl, "觀眾手機投票端")}
+                        className="px-2.5 py-1.5 rounded-xl text-xs font-medium border border-[#370D00]/20 bg-[#F7F5EE] text-[#370D00] hover:border-[#A46843] flex items-center gap-1 transition"
+                      >
+                        {copiedQuickKey === "join" ? <><Check className="w-3.5 h-3.5 text-[#A46843]" /> 已複製</> : <><Copy className="w-3.5 h-3.5 text-[#A46843]" /> 複製觀眾端連結</>}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <EventInteractionTab
+                  eventId={currentEventId}
+                  eventTitle={formData.title}
+                  primaryColor={primaryColor}
+                  secondaryColor={secondaryColor}
+                />
+              </div>
             )}
 
             {activeTab === "badges" && (
