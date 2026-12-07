@@ -7,11 +7,10 @@ import {
 } from "lucide-react";
 
 const TYPEWRITER_PHRASES = [
-  "萃取海報色彩與策展調性",
-  "整理活動細流、預算與器材",
-  "生成一頁式官網與電子門票",
+  "萃取海報色彩與活動調性",
+  "生成活動官網與電子票券",
   "串接現場掃碼報到與抽獎",
-  "匯出企劃書、名冊與簡報"
+  "匯出企劃書、名單與簡報"
 ];
 
 const MARQUEE_FEATURES = [
@@ -245,7 +244,7 @@ export default function LandingCover({ onEnterEditor, user, onLogin, onLogout })
         </h1>
 
         <p className="text-sm md:text-base text-[#370D00]/75 max-w-2xl mx-auto leading-relaxed">
-          一份名單串起整場活動，從報名到抽獎，一個系統辦完整場活動，一站式就是這個意思
+          一份名單串起整場活動，一個系統辦完整場活動，一站式就是這個意思
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-3.5 pt-2">
@@ -356,7 +355,7 @@ export default function LandingCover({ onEnterEditor, user, onLogin, onLogout })
                   </div>
                   <h3 className="text-xl font-bold text-[#370D00]">高質感一頁式官網與 QR 門票</h3>
                   <p className="text-xs md:text-sm text-[#370D00]/75 leading-relaxed">
-                    同步生成專利級活動前台網頁，參加者點擊報名填寫簡單表單，畫面即可瞬間載入「入場 QR Code」與電子憑證；同時串接 EmailJS 自動寄送通知信，美感與便利兼具。
+                    同步生成專利級活動網頁，參加者可點填寫表單，畫面即可瞬間載入「入場 QR Code」與電子憑證；同時串接 EmailJS 自動寄送通知信，美感與便利兼具。
                   </p>
                   <div className="flex gap-4 pt-2 border-t border-[#370D00]/10">
                     <div>
@@ -410,7 +409,7 @@ export default function LandingCover({ onEnterEditor, user, onLogin, onLogout })
                   </div>
                   <h3 className="text-xl font-bold text-[#370D00]">手機一掃、大螢幕立刻互動</h3>
                   <p className="text-xs md:text-sm text-[#370D00]/75 leading-relaxed">
-                    不需下載 App！直接在手機端或平板端開啟相機掃描，立即核銷驗票、並更新至名冊；現場更支援大螢幕即時抽獎、線上投票與匿名 QA，所有數據自動同步。
+                    不需下載 App！手機或平板直接掃描開啟，立即核銷驗票、並更新至名冊；現場更支援大螢幕即時抽獎、線上投票與匿名 QA，所有數據自動同步。
                   </p>
                   <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
                     <div className="p-2.5 rounded-xl bg-[#D5D2C1]/40 border border-[#370D00]/10 flex items-center gap-2">
@@ -449,7 +448,7 @@ export default function LandingCover({ onEnterEditor, user, onLogin, onLogout })
               <div className="text-4xl md:text-5xl font-extrabold text-[#BD8E62]/40 font-mono">02</div>
               <h3 className="text-base md:text-lg font-bold text-[#370D00]">AI 生成策展內容</h3>
               <p className="text-xs md:text-sm text-[#370D00]/75 leading-relaxed">
-                一鍵產出細流表、預算單、器材清單、宣傳文案與一頁式網頁文案，並同步萃取配色建立官網與表單。
+                一鍵產出細流表、預算單、器材清單、宣傳文案與活動網站，並同步萃取配色建立表單。
               </p>
             </div>
             <div className="space-y-4 text-left relative">
@@ -480,7 +479,7 @@ export default function LandingCover({ onEnterEditor, user, onLogin, onLogout })
               </div>
               <h3 className="text-lg font-bold text-[#370D00]">海報色彩萃取 × 完整企劃預算</h3>
               <p className="text-xs md:text-sm text-[#370D00]/75 leading-relaxed">
-                自動從主視覺提取天然配色，並生成涵蓋預算、器材、雨天備案的細緻企劃書。所有生成的欄位均可在後台即時新增、刪除或修改，靈活度極高。
+                自動從主視覺提取天然配色，並生成涵蓋預算、器材、雨天備案的細緻企劃書。所有欄位均可新增、刪除或修改，展現高度靈活。
               </p>
             </div>
             <div className="grid grid-cols-3 gap-2 text-[10px] md:text-[11px] border-t border-[#370D00]/10 pt-4">
@@ -490,7 +489,7 @@ export default function LandingCover({ onEnterEditor, user, onLogin, onLogout })
               </div>
               <div className="p-2 bg-[#D5D2C1]/40 rounded-xl">
                 <p className="font-bold text-[#A46843]">在線即時修訂</p>
-                <p className="text-[#370D00]/75">欄位靈活增刪</p>
+                <p className="text-[#370D00]/75">欄位靈活增減</p>
               </div>
               <div className="p-2 bg-[#D5D2C1]/40 rounded-xl">
                 <p className="font-bold text-[#A46843]">跨平台文案</p>
@@ -508,7 +507,7 @@ export default function LandingCover({ onEnterEditor, user, onLogin, onLogout })
               </div>
               <h3 className="text-lg font-bold text-[#370D00]">一頁式活動官網 & 電子門票</h3>
               <p className="text-xs md:text-sm text-[#370D00]/75 leading-relaxed">
-                生成專利級活動前台，並帶有常見 FAQ、活動細流與客製化報名表單。完成報名者當場取得 QR Code 憑證，更可開通 EmailJS 發送報名成功通知信。
+                生成一頁式活動官網，附帶 FAQ、活動細流與客製化報名表單。完成報名者當場取得 QR Code 憑證，更可開通 EmailJS 發送報名成功通知信。
               </p>
             </div>
             <div className="p-2 bg-[#D5D2C1]/40 rounded-xl text-[11px] font-medium flex items-center gap-2">
@@ -556,7 +555,7 @@ export default function LandingCover({ onEnterEditor, user, onLogin, onLogout })
             </div>
             <h3 className="text-base font-bold text-[#370D00]">企劃、總表、簡報與識別證</h3>
             <p className="text-xs text-[#370D00]/75 leading-relaxed">
-              一鍵匯出 Word 企劃書、Excel 預算物資總表、報名與中獎名冊、PPT 提案簡報，更可批量生成與列印工作人員與貴賓識別證，減輕現場負擔。
+              一鍵匯出 Word 企劃書、Excel 資料總表、PPT 提案簡報，更可批量生成與列印識別證，減輕現場負擔。
             </p>
           </div>
         </div>
@@ -571,9 +570,9 @@ export default function LandingCover({ onEnterEditor, user, onLogin, onLogout })
 
           <div className="relative z-10 space-y-3">
             <span className="text-xs font-bold text-[#BD8E62] uppercase tracking-wider">LET'S START</span>
-            <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight">打造您的下一場策展代表作</h2>
+            <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight">打造您的下一場活動代表作</h2>
             <p className="text-xs md:text-sm text-[#D5D2C1]/80 max-w-lg mx-auto leading-relaxed">
-              填寫活動基本資訊與海報，AI 將全力配合您的策展風格產出所有檔案與官網，陪伴您從線上籌辦走到現場落幕。
+              填寫活動基本資訊與海報，AI 將全力配合您的策展風格產出所有檔案與官網，陪伴您從線上籌辦走到活動結束。
             </p>
           </div>
 
