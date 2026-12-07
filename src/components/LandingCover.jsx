@@ -448,7 +448,7 @@ export default function LandingCover({ onEnterEditor, user, onLogin, onLogout })
               <div className="text-4xl md:text-5xl font-extrabold text-[#BD8E62]/40 font-mono">02</div>
               <h3 className="text-base md:text-lg font-bold text-[#370D00]">AI 生成策展內容</h3>
               <p className="text-xs md:text-sm text-[#370D00]/75 leading-relaxed">
-                一鍵產出細流表、預算單、器材清單、宣傳文案與活動網站，並同步萃取配色建立表單。
+                一鍵產出細流、預算表、器材單、宣傳文案與活動網站，並同步萃取配色建立表單。
               </p>
             </div>
             <div className="space-y-4 text-left relative">
