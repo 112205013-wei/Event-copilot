@@ -238,7 +238,7 @@ export default function LandingCover({ onEnterEditor, user, onLogin, onLogout })
         </div>
 
         <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight text-[#370D00] leading-tight md:leading-snug">
-          從一張主視覺海報開始，
+          從一張主視覺開始
           <br className="hidden sm:inline" />
           <TypewriterHeadline />
         </h1>
