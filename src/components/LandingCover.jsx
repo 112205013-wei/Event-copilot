@@ -1,9 +1,9 @@
 // src/components/LandingCover.jsx
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import {
   Sparkles, ArrowRight, ArrowUpRight, Check, Palette, Globe, QrCode,
   Play, LogIn, LogOut, MessageSquare, FileSpreadsheet, IdCard,
-  CheckCircle2, Menu, X, Volume2, VolumeX
+  CheckCircle2, Menu, X
 } from "lucide-react";
 
 const TYPEWRITER_PHRASES = [
@@ -60,59 +60,6 @@ function TypewriterHeadline() {
       {displayText}
       <span className="inline-block w-[2px] h-[0.9em] bg-[#370D00] ml-1 align-middle animate-cursor" />
     </span>
-  );
-}
-
-// 9:16 宣傳短片手機外框播放器（讀取 public/promo.mp4）
-function HeroPromoVideo() {
-  const videoRef = useRef(null);
-  const [isMuted, setIsMuted] = useState(true);
-
-  const toggleSound = () => {
-    if (!videoRef.current) return;
-    videoRef.current.muted = !videoRef.current.muted;
-    setIsMuted(videoRef.current.muted);
-  };
-
-  return (
-    <div className="relative mx-auto">
-      {/* 底部暖金微光暈 */}
-      <div className="pointer-events-none absolute -inset-3 rounded-[2.6rem] bg-[#BD8E62]/25 blur-xl" />
-
-      <div className="relative w-[255px] sm:w-[275px] aspect-[9/16] rounded-[2.2rem] border-[6px] border-[#370D00] bg-[#F7F5EE] shadow-2xl overflow-hidden">
-        {/* 頂部聽筒裝飾條 */}
-        <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-10 w-14 h-1.5 rounded-full bg-[#370D00]/20" />
-
-        <video
-          ref={videoRef}
-          src="/promo.mp4"
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="w-full h-full object-cover"
-        />
-
-        {/* 右下角音效切換膠囊按鈕 */}
-        <button
-          type="button"
-          onClick={toggleSound}
-          className="absolute bottom-3.5 right-3.5 z-10 px-3 py-1.5 rounded-full bg-[#370D00]/95 text-[#F7F5EE] border border-[#BD8E62]/60 text-[11px] font-semibold shadow-md hover:bg-[#A46843] transition flex items-center gap-1.5 cursor-pointer"
-        >
-          {isMuted ? (
-            <>
-              <VolumeX className="w-3.5 h-3.5 text-[#BD8E62]" />
-              <span>點擊開啟音效</span>
-            </>
-          ) : (
-            <>
-              <Volume2 className="w-3.5 h-3.5 text-[#BD8E62]" />
-              <span>音效已開啟</span>
-            </>
-          )}
-        </button>
-      </div>
-    </div>
   );
 }
 
@@ -283,47 +230,36 @@ export default function LandingCover({ onEnterEditor, user, onLogin, onLogout })
         </div>
       )}
 
-      {/* 2. 首屏主視覺 (Hero Section：左文右影雙欄配置) */}
-      <section className="relative px-5 pt-10 md:pt-16 pb-10 max-w-5xl mx-auto z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
-          {/* 左側：標題、打字機動態與主要行動按鈕 */}
-          <div className="lg:col-span-7 text-center lg:text-left space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#D5D2C1]/60 border border-[#370D00]/12 text-[#370D00] text-xs font-semibold">
-              <span className="w-2 h-2 rounded-full bg-[#A46843]" />
-              <span>全新升級版 • 專為策展與企劃主辦打造</span>
-            </div>
+      {/* 2. 首屏主視覺 (Hero Section) */}
+      <section className="relative px-5 pt-12 md:pt-20 pb-10 text-center max-w-4xl mx-auto space-y-7 z-10">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#D5D2C1]/60 border border-[#370D00]/12 text-[#370D00] text-xs font-semibold">
+          <span className="w-2 h-2 rounded-full bg-[#A46843]" />
+          <span>全新升級版 • 專為策展與企劃主辦打造</span>
+        </div>
 
-            <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight text-[#370D00] leading-tight md:leading-snug">
-              從一張主視覺開始
-              <span className="block min-h-[1.35em] mt-1">
-                <TypewriterHeadline />
-              </span>
-            </h1>
+        <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight text-[#370D00] leading-tight md:leading-snug">
+          從一張主視覺開始
+          <br className="hidden sm:inline" />
+          <TypewriterHeadline />
+        </h1>
 
-            <p className="text-sm md:text-base text-[#370D00]/75 max-w-xl mx-auto lg:mx-0 leading-relaxed">
-              一份名單串起整場活動，一個系統辦完整場活動，一站式就是這個意思
-            </p>
+        <p className="text-sm md:text-base text-[#370D00]/75 max-w-2xl mx-auto leading-relaxed">
+          一份名單串起整場活動，一個系統辦完整場活動，一站式就是這個意思
+        </p>
 
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3.5 pt-1">
-              <button
-                onClick={() => onEnterEditor(false)}
-                className="px-5.5 py-3 rounded-xl bg-[#A46843] hover:bg-[#370D00] text-[#F7F5EE] text-xs md:text-sm font-bold flex items-center gap-2 transition shadow-hickory-soft group"
-              >
-                開始建立活動 <ArrowRight className="w-4 h-4 text-[#D5D2C1] group-hover:translate-x-0.5 transition-transform" />
-              </button>
-              <button
-                onClick={() => onEnterEditor(true)}
-                className="px-5.5 py-3 rounded-xl border border-[#A46843]/30 bg-[#BD8E62]/10 hover:bg-[#BD8E62]/20 text-[#370D00] text-xs md:text-sm font-bold flex items-center gap-2 transition"
-              >
-                <Play className="w-4 h-4 text-[#A46843] fill-current" /> 體驗示範專案 <span className="text-[10px] bg-[#370D00] text-[#F7F5EE] px-1.5 py-0.5 rounded-md">免填金鑰</span>
-              </button>
-            </div>
-          </div>
-
-          {/* 右側：9:16 宣傳短片展示框 */}
-          <div className="lg:col-span-5 flex justify-center">
-            <HeroPromoVideo />
-          </div>
+        <div className="flex flex-wrap items-center justify-center gap-3.5 pt-2">
+          <button
+            onClick={() => onEnterEditor(false)}
+            className="px-5.5 py-3 rounded-xl bg-[#A46843] hover:bg-[#370D00] text-[#F7F5EE] text-xs md:text-sm font-bold flex items-center gap-2 transition shadow-hickory-soft group"
+          >
+            開始建立活動 <ArrowRight className="w-4 h-4 text-[#D5D2C1] group-hover:translate-x-0.5 transition-transform" />
+          </button>
+          <button
+            onClick={() => onEnterEditor(true)}
+            className="px-5.5 py-3 rounded-xl border border-[#A46843]/30 bg-[#BD8E62]/10 hover:bg-[#BD8E62]/20 text-[#370D00] text-xs md:text-sm font-bold flex items-center gap-2 transition"
+          >
+            <Play className="w-4 h-4 text-[#A46843] fill-current" /> 體驗示範專案 <span className="text-[10px] bg-[#370D00] text-[#F7F5EE] px-1.5 py-0.5 rounded-md">免填金鑰</span>
+          </button>
         </div>
       </section>
 
